@@ -1095,7 +1095,8 @@ class StackedTransformerOptimization:
 
             # 1. chose simulation type
             geo = fmt.MagneticComponent(component_type=fmt.ComponentType.IntegratedTransformer,
-                                        working_directory=fem_input.working_directory, onelab_verbosity=fmt.Verbosity.Silent)
+                                        working_directory=fem_input.working_directory, onelab_verbosity=fmt.Verbosity.Silent,
+                                        simulation_name=fem_input.simulation_name)
 
             # 2. set core parameters
             core_dimensions = fmt.dtos.StackedCoreDimensions(core_inner_diameter=fem_input.core_inner_diameter,
@@ -1255,7 +1256,7 @@ class StackedTransformerOptimization:
 
         @staticmethod
         def full_simulation(df_geometry: pd.DataFrame, current_1_waveform: list, current_2_waveform: list, stacked_transformer_config_filepath: str,
-                            process_number: int = 1, show_visual_outputs: bool = False, print_derivations: bool = False):
+                            process_number: int = 1, show_visual_outputs: bool = False, print_derivations: bool = False, simulation_name: str = None):
             """
             Reluctance model (hysteresis losses) and FEM simulation (winding losses and eddy current losses) for geometries from df_geometry.
 
@@ -1315,11 +1316,10 @@ class StackedTransformerOptimization:
                 os.mkdir(working_directory)
             working_directory = os.path.join(
                 target_and_fix_parameters.working_directories.fem_working_directory, f"process_{process_number}")
-
             fem_input = StoFemInput(
                 # general parameters
                 working_directory=working_directory,
-                simulation_name="xx",
+                simulation_name=simulation_name,
 
                 # material and geometry parameters
                 material_name=material_name,
