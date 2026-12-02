@@ -1391,6 +1391,10 @@ class MagneticComponent:
         """Run GetDP, logging and checking its status when no ONELAB server is attached."""
         if getattr(self.onelab_client, "socket", None) is None:
             with open(self.file_data.getdp_log, "w", encoding="utf-8") as getdp_log:
+                getdp_log.write(f"PID: {os.getpid()}\n")
+                getdp_log.write(f"Working directory: {self.file_data.working_directory}\n")
+                getdp_log.write(f"Command: {command}\n\n")
+                getdp_log.flush()
                 completed_process = subprocess.run(
                     command,
                     shell=True,
