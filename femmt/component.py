@@ -8,6 +8,7 @@ import json
 import warnings
 import inspect
 import re
+import subprocess
 from datetime import datetime
 import time
 import logging
@@ -1386,6 +1387,32 @@ class MagneticComponent:
 
         logger.info("Electrostatic problem set up for excitation.")
 
+    def _run_getdp_subclient(self, command: str) -> None:
+        """Run GetDP, logging and checking its status when no ONELAB server is attached."""
+        if getattr(self.onelab_client, "socket", None) is None:
+            with open(self.file_data.getdp_log, "w", encoding="utf-8") as getdp_log:
+                completed_process = subprocess.run(
+                    command,
+                    shell=True,
+                    cwd=self.file_data.working_directory,
+                    stdout=getdp_log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    check=False,
+                )
+            if completed_process.returncode != 0:
+                with open(self.file_data.getdp_log, "r", encoding="utf-8") as getdp_log:
+                    output_tail = "".join(getdp_log.readlines()[-40:])
+                raise RuntimeError(
+                    f"GetDP failed with exit code {completed_process.returncode} in "
+                    f"{self.file_data.working_directory}. See {self.file_data.getdp_log}.\n{output_tail}")
+            return
+
+        client_command = command
+        if self.verbosity == Verbosity.ToFile:
+            client_command += " > " + self.file_data.getdp_log
+        self.onelab_client.runSubClient("myGetDP", client_command)
+
     def simulate(self):
         """Initialize the onelab client. Provides the GetDP based solver with the created mesh file."""
         logger.info("Initialize ONELAB API")
@@ -1415,7 +1442,7 @@ class MagneticComponent:
         if self.verbosity == Verbosity.ToFile:
             to_file_str = " > " + self.file_data.getdp_log
 
-        # Run simulations as sub clients (non-blocking??)
+        # Run GetDP directly in worker processes, or through ONELAB when connected.
         getdp_filepath = os.path.join(self.file_data.onelab_folder_path, "getdp")
         if self.simulation_type == SimulationType.FreqDomain:
             if self.visualization_mode == VisualizationMode.Stream:
@@ -1433,8 +1460,8 @@ class MagneticComponent:
                                 " -solve Analysis -v2" + verbose + to_file_str)
                 gmsh.fltk.run()
             else:
-                self.onelab_client.runSubClient("myGetDP", getdp_filepath + " " + solver_freq + " -msh " + \
-                                                self.file_data.e_m_mesh_file + " -solve Analysis -v2" + " " + verbose + to_file_str)
+                self._run_getdp_subclient(getdp_filepath + " " + solver_freq + " -msh " + \
+                                          self.file_data.e_m_mesh_file + " -solve Analysis -v2" + " " + verbose)
         if self.simulation_type == SimulationType.TimeDomain:
             if self.visualization_mode == VisualizationMode.Stream:
                 # 1) Start GUI
@@ -1447,8 +1474,8 @@ class MagneticComponent:
                 gmsh.fltk.run()
             else:
                 # the two commands work but some changes should be done in fields_time.pro
-                self.onelab_client.runSubClient("myGetDP", getdp_filepath + " " + solver_time + " -msh " + self.file_data.e_m_mesh_file + \
-                                                " -solve Analysis -pos Map_local " + verbose + to_file_str)
+                self._run_getdp_subclient(getdp_filepath + " " + solver_time + " -msh " + self.file_data.e_m_mesh_file + \
+                                          " -solve Analysis -pos Map_local " + verbose)
         if self.simulation_type == SimulationType.ElectroStatic:
             if self.visualization_mode == VisualizationMode.Stream:
                 if not gmsh.isInitialized():
@@ -1463,8 +1490,8 @@ class MagneticComponent:
                                 self.file_data.e_m_mesh_file + " -solve EleSta_v -v2" + verbose + to_file_str)
                 gmsh.fltk.run()
             else:
-                self.onelab_client.runSubClient("myGetDP", getdp_filepath + " " + solver_electrostatic + " -msh " + \
-                                                self.file_data.e_m_mesh_file + " -solve EleSta_v -v2" + verbose + to_file_str)
+                self._run_getdp_subclient(getdp_filepath + " " + solver_electrostatic + " -msh " + \
+                                          self.file_data.e_m_mesh_file + " -solve EleSta_v -v2" + verbose)
 
     def write_simulation_parameters_to_pro_files(self):
         """
