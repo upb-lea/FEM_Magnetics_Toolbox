@@ -52,7 +52,8 @@ class MagneticComponent:
 
     def __init__(self, simulation_type: SimulationType = SimulationType.FreqDomain, component_type: ComponentType = ComponentType.Inductor,
                  working_directory: str = None, clean_previous_results: bool = True, onelab_verbosity: Verbosity = 1, visualization_mode: VisualizationMode = 1,
-                 is_gui: bool = False, simulation_name: str | None = None, wwr_enabled=True):
+                 is_gui: bool = False, simulation_name: str | None = None, wwr_enabled=True,
+                 electro_magnetic_folder_path: str | None = None, strands_coefficients_folder_path: str | None = None):
         """
         Initialize the magnetic component.
 
@@ -69,6 +70,10 @@ class MagneticComponent:
         :type is_gui: bool
         :param simulation_name: name without any effect. Will just be displayed in the result-log file
         :type simulation_name: str
+        :param electro_magnetic_folder_path: Optional process-local solver input directory
+        :type electro_magnetic_folder_path: str | None
+        :param strands_coefficients_folder_path: Optional process-local strand coefficient directory
+        :type strands_coefficients_folder_path: str | None
         """
         # Get caller filepath when no working_directory was set
         if working_directory is None:
@@ -79,7 +84,8 @@ class MagneticComponent:
             os.mkdir(working_directory)
 
         # Create file paths class in order to handle all paths
-        self.file_data: FileData = FileData(working_directory)
+        self.file_data: FileData = FileData(working_directory, electro_magnetic_folder_path,
+                                            strands_coefficients_folder_path)
         # Clear result folder structure in case of missing
         if clean_previous_results:
             self.file_data.clear_previous_simulation_results()

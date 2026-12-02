@@ -30,6 +30,12 @@ import materialdatabase as mdb
 
 logger = logging.getLogger(__name__)
 
+
+def _process_workspace_identifier(process_number: int | str | None) -> str:
+    """Return a workspace identifier that is unique across OS processes."""
+    requested_identifier = "worker" if process_number is None else str(process_number)
+    return f"{requested_identifier}_{os.getpid()}"
+
 class InductorOptimization:
     """Reluctance model and FEM simulation for the inductor optimization."""
 
@@ -1136,7 +1142,8 @@ class InductorOptimization:
 
         @staticmethod
         def fem_simulations_from_reluctance_df(reluctance_df: pd.DataFrame, config: InductorOptimizationDTO,
-                                               show_visual_outputs: bool = False, process_number: int = 1):
+                                               show_visual_outputs: bool = False,
+                                               process_number: int | str | None = None):
             """
             Perform FEM simulations from a given Pandas dataframe. The dataframe is from the reluctance model results.
 
@@ -1146,9 +1153,11 @@ class InductorOptimization:
             :type config: InductorOptimizationDTO
             :param show_visual_outputs: True to show visual outputs like the geometry
             :type show_visual_outputs: bool
-            :param process_number: Process number for parallel simulations on multiple cpu cores
-            :type process_number: int
+            :param process_number: Optional process identifier; defaults to the current OS process ID
+            :type process_number: int | str | None
             """
+            process_number = _process_workspace_identifier(process_number)
+
             target_and_fix_parameters = InductorOptimization.ReluctanceModel.calculate_fix_parameters(config)
 
             fem_working_directory = target_and_fix_parameters.working_directories.fem_working_directory
@@ -1321,9 +1330,13 @@ class InductorOptimization:
             :rtype: IoFemOutput
             """
             # 1. chose simulation type
+            electro_magnetic_directory, strands_directory = itof.prepare_fem_process_workspace(
+                fem_input.working_directory)
             geo = fmt.MagneticComponent(simulation_type=fmt.SimulationType.FreqDomain, component_type=fmt.ComponentType.Inductor,
                                         working_directory=fem_input.working_directory, onelab_verbosity=fmt.Verbosity.Silent,
-                                        simulation_name=fem_input.simulation_name)
+                                        simulation_name=fem_input.simulation_name,
+                                        electro_magnetic_folder_path=electro_magnetic_directory,
+                                        strands_coefficients_folder_path=strands_directory)
 
             # 2. set core parameters
             core_dimensions = fmt.dtos.SingleCoreDimensions(core_inner_diameter=fem_input.core_inner_diameter,
@@ -1433,9 +1446,13 @@ class InductorOptimization:
             :rtype: IoFemOutput
             """
             # 1. chose simulation type
+            electro_magnetic_directory, strands_directory = itof.prepare_fem_process_workspace(
+                fem_input.working_directory)
             geo = fmt.MagneticComponent(simulation_type=fmt.SimulationType.FreqDomain, component_type=fmt.ComponentType.Inductor,
                                         working_directory=fem_input.working_directory, onelab_verbosity=fmt.Verbosity.Silent,
-                                        simulation_name=fem_input.simulation_name)
+                                        simulation_name=fem_input.simulation_name,
+                                        electro_magnetic_folder_path=electro_magnetic_directory,
+                                        strands_coefficients_folder_path=strands_directory)
 
             # 2. set core parameters
             core_dimensions = fmt.dtos.SingleCoreDimensions(core_inner_diameter=fem_input.core_inner_diameter,
@@ -1546,7 +1563,8 @@ class InductorOptimization:
             return filtered_df
 
         @staticmethod
-        def full_simulation(df_geometry: pd.DataFrame, current_waveform: list, inductor_config_filepath: str, process_number: int = 1,
+        def full_simulation(df_geometry: pd.DataFrame, current_waveform: list, inductor_config_filepath: str,
+                            process_number: int | str | None = None,
                             simulation_name: str = None) -> tuple:
             """
             FEM simulation (winding losses and hysteresis losses from magnet model) for geometries from df_geometry.
@@ -1557,8 +1575,8 @@ class InductorOptimization:
             :type current_waveform: list
             :param inductor_config_filepath: Filepath of the inductor optimization configuration file
             :type inductor_config_filepath: str
-            :param process_number: process number to run the simulation on
-            :type process_number: int
+            :param process_number: Optional process identifier; defaults to the current OS process ID
+            :type process_number: int | str | None
             :return: volume, loss
             :rtype: tuple
             """
@@ -1566,6 +1584,8 @@ class InductorOptimization:
 
             if df_geometry.shape[0] > 1:
                 raise ValueError("df_geometry must have only one entry.")
+
+            process_number = _process_workspace_identifier(process_number)
 
             local_config = InductorOptimization.ReluctanceModel.load_config(inductor_config_filepath)
 
