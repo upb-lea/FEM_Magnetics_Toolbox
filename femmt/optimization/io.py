@@ -1559,6 +1559,8 @@ class InductorOptimization:
             :type inductor_config_filepath: str
             :param process_number: process number to run the simulation on
             :type process_number: int
+            :param simulation_name: simulation name
+            :type simulation_name: str
             :return: volume, loss
             :rtype: tuple
             """
