@@ -30,6 +30,13 @@ import tqdm
 
 logger = logging.getLogger(__name__)
 
+
+def _process_workspace_identifier(process_number: int | str | None) -> str:
+    """Return a workspace identifier that is unique across OS processes."""
+    requested_identifier = "worker" if process_number is None else str(process_number)
+    return f"{requested_identifier}_{os.getpid()}"
+
+
 class StackedTransformerOptimization:
     """Perform optimizations for the stacked transformer."""
 
@@ -978,7 +985,7 @@ class StackedTransformerOptimization:
 
         @staticmethod
         def fem_simulations_from_reluctance_df(reluctance_df: pd.DataFrame, config: StoSingleInputConfig, show_visual_outputs: bool = False,
-                                               process_number: int = 1):
+                                               process_number: int | str | None = None):
             """
             Perform FEM simulations from a given Pandas dataframe. The dataframe is from the reluctance model results.
 
@@ -988,14 +995,15 @@ class StackedTransformerOptimization:
             :type config: StoSingleInputConfig
             :param show_visual_outputs: True to show visual outputs like the geometry
             :type show_visual_outputs: bool
-            :param process_number: Process number for parallel simulations on multiple CPU cores
-            :type process_number: int
+            :param process_number: Optional process identifier; the current OS process ID is always appended
+            :type process_number: int | str | None
             """
+            process_number = _process_workspace_identifier(process_number)
+
             target_and_fix_parameters = StackedTransformerOptimization.ReluctanceModel.calculate_fix_parameters(config)
 
             working_directory = target_and_fix_parameters.working_directories.fem_working_directory
-            if not os.path.exists(working_directory):
-                os.mkdir(working_directory)
+            os.makedirs(working_directory, exist_ok=True)
             working_directory = os.path.join(
                 target_and_fix_parameters.working_directories.fem_working_directory, f"process_{process_number}")
 
@@ -1094,9 +1102,13 @@ class StackedTransformerOptimization:
             time_current_vectors = np.array([fem_input.time_current_1_vec, fem_input.time_current_2_vec])
 
             # 1. chose simulation type
+            electro_magnetic_directory, strands_directory = itof.prepare_fem_process_workspace(
+                fem_input.working_directory)
             geo = fmt.MagneticComponent(component_type=fmt.ComponentType.IntegratedTransformer,
                                         working_directory=fem_input.working_directory, onelab_verbosity=fmt.Verbosity.Silent,
-                                        simulation_name=fem_input.simulation_name)
+                                        simulation_name=fem_input.simulation_name,
+                                        electro_magnetic_folder_path=electro_magnetic_directory,
+                                        strands_coefficients_folder_path=strands_directory)
 
             # 2. set core parameters
             core_dimensions = fmt.dtos.StackedCoreDimensions(core_inner_diameter=fem_input.core_inner_diameter,
@@ -1256,7 +1268,8 @@ class StackedTransformerOptimization:
 
         @staticmethod
         def full_simulation(df_geometry: pd.DataFrame, current_1_waveform: list, current_2_waveform: list, stacked_transformer_config_filepath: str,
-                            process_number: int = 1, show_visual_outputs: bool = False, print_derivations: bool = False, simulation_name: str = None):
+                            process_number: int | str | None = None, show_visual_outputs: bool = False, print_derivations: bool = False,
+                            simulation_name: str = None):
             """
             Reluctance model (hysteresis losses) and FEM simulation (winding losses and eddy current losses) for geometries from df_geometry.
 
@@ -1268,8 +1281,8 @@ class StackedTransformerOptimization:
             :type current_2_waveform: list
             :param stacked_transformer_config_filepath: Filepath of the inductor optimization configuration file
             :type stacked_transformer_config_filepath: str
-            :param process_number: process number to run the simulation on
-            :type process_number: int
+            :param process_number: Optional process identifier; the current OS process ID is always appended
+            :type process_number: int | str | None
             :param show_visual_outputs: True to show visual outputs (geometries)
             :type show_visual_outputs: bool
             :param print_derivations: True to print derivation from FEM simulation to reluctance model
@@ -1279,6 +1292,8 @@ class StackedTransformerOptimization:
 
             if df_geometry.shape[0] > 1:
                 raise ValueError("df_geometry must have only one entry.")
+
+            process_number = _process_workspace_identifier(process_number)
 
             local_config = StackedTransformerOptimization.ReluctanceModel.load_config(stacked_transformer_config_filepath)
 
@@ -1312,8 +1327,7 @@ class StackedTransformerOptimization:
             material_mu_r_abs = np.abs(np.array([mu_real_at_f + 1j * mu_imag_at_f]))
 
             working_directory = target_and_fix_parameters.working_directories.fem_working_directory
-            if not os.path.exists(working_directory):
-                os.mkdir(working_directory)
+            os.makedirs(working_directory, exist_ok=True)
             working_directory = os.path.join(
                 target_and_fix_parameters.working_directories.fem_working_directory, f"process_{process_number}")
             fem_input = StoFemInput(
