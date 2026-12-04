@@ -1577,6 +1577,8 @@ class InductorOptimization:
             :type inductor_config_filepath: str
             :param process_number: Optional process identifier; defaults to the current OS process ID
             :type process_number: int | str | None
+            :param simulation_name: simulation name
+            :type simulation_name: str
             :return: volume, loss
             :rtype: tuple
             """

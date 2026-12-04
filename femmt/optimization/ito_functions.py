@@ -39,6 +39,9 @@ def prepare_fem_process_workspace(working_directory: str) -> tuple[str, str]:
 
     Mutable GetDP inputs and generated strand coefficients must live beside
     the process's FEM results, not in FEMMT's shared package directory.
+
+    :param working_directory: working directory
+    :type working_directory: str
     """
     electro_magnetic_source = os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), os.pardir, "electro_magnetic"))

@@ -1287,6 +1287,8 @@ class StackedTransformerOptimization:
             :type show_visual_outputs: bool
             :param print_derivations: True to print derivation from FEM simulation to reluctance model
             :type print_derivations: bool
+            :param simulation_name: simulation name
+            :type simulation_name: str
             """
             index_number = df_geometry.first_valid_index()
 
