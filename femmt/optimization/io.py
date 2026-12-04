@@ -1546,7 +1546,8 @@ class InductorOptimization:
             return filtered_df
 
         @staticmethod
-        def full_simulation(df_geometry: pd.DataFrame, current_waveform: list, inductor_config_filepath: str, process_number: int = 1) -> tuple:
+        def full_simulation(df_geometry: pd.DataFrame, current_waveform: list, inductor_config_filepath: str, process_number: int = 1,
+                            simulation_name: str = None) -> tuple:
             """
             FEM simulation (winding losses and hysteresis losses from magnet model) for geometries from df_geometry.
 
@@ -1558,6 +1559,8 @@ class InductorOptimization:
             :type inductor_config_filepath: str
             :param process_number: process number to run the simulation on
             :type process_number: int
+            :param simulation_name: simulation name
+            :type simulation_name: str
             :return: volume, loss
             :rtype: tuple
             """
@@ -1603,7 +1606,7 @@ class InductorOptimization:
             fem_input = IoFemInput(
                 # general parameters
                 working_directory=working_directory,
-                simulation_name='xx',
+                simulation_name=simulation_name,
 
                 # material and geometry parameters
                 material_name=material_name,
