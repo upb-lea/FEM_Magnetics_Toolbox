@@ -34,6 +34,32 @@ def _copy_electro_magnetic_necessary_files(src_folder: str, dest_folder: str):
         shutil.copy(from_path, to_path)
 
 
+def prepare_fem_process_workspace(working_directory: str) -> tuple[str, str]:
+    """Prepare process-local solver files and return their paths.
+
+    Mutable GetDP inputs and generated strand coefficients must live beside
+    the process's FEM results, not in FEMMT's shared package directory.
+
+    :param working_directory: working directory
+    :type working_directory: str
+    """
+    electro_magnetic_source = os.path.abspath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), os.pardir, "electro_magnetic"))
+    electro_magnetic_directory = os.path.join(working_directory, "electro_magnetic")
+    strands_source = os.path.join(electro_magnetic_source, "Strands_Coefficients")
+    strands_directory = os.path.join(electro_magnetic_directory, "Strands_Coefficients")
+    ready_marker = os.path.join(electro_magnetic_directory, ".femmt_workspace_ready")
+
+    os.makedirs(electro_magnetic_directory, exist_ok=True)
+    if not os.path.isfile(ready_marker):
+        _copy_electro_magnetic_necessary_files(electro_magnetic_source, electro_magnetic_directory)
+        shutil.copytree(strands_source, strands_directory, dirs_exist_ok=True)
+        with open(ready_marker, "w", encoding="utf-8") as marker_file:
+            marker_file.write("ready\n")
+
+    return electro_magnetic_directory, strands_directory
+
+
 def dto_list_to_vec(dto_list: list[ItoSingleResultFile]) -> tuple:
     """
     Brings a list of dto-objects to two lists.
