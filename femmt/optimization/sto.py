@@ -1086,6 +1086,7 @@ class StackedTransformerOptimization:
             return reluctance_df
 
         @staticmethod
+        @itof.exclusive_fem_workspace
         def single_fem_simulation(fem_input: StoFemInput, show_visual_outputs: bool = False, wire_loss_only: bool = False):
             """
             Perform a single FEM simulation.

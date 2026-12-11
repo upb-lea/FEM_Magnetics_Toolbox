@@ -1316,6 +1316,7 @@ class InductorOptimization:
             return df
 
         @staticmethod
+        @itof.exclusive_fem_workspace
         def single_fem_simulation(fem_input: IoFemInput, show_visual_outputs: bool = False) -> IoFemOutput:
             """
             Perform a single FEM simulation.
@@ -1432,6 +1433,7 @@ class InductorOptimization:
             return fem_output
 
         @staticmethod
+        @itof.exclusive_fem_workspace
         def single_fem_simulation_with_h_offset(fem_input: IoFemInput, show_visual_outputs: bool = False) -> IoFemOutput:
             """
             Perform a single FEM simulation.

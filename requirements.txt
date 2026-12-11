@@ -16,3 +16,4 @@ mag-net-hub
 toml
 tqdm
 schemdraw
+filelock>=3.12

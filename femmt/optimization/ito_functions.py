@@ -3,6 +3,10 @@
 import shutil
 import os
 import inspect
+from copy import copy
+from functools import wraps
+
+from filelock import FileLock, Timeout
 
 import femmt
 # 3rd party libraries
@@ -12,6 +16,41 @@ from femmt.optimization.ito_dtos import *
 import femmt.functions_reluctance as fr
 import femmt.functions as ff
 import femmt as fmt
+
+
+def exclusive_fem_workspace(simulation):
+    """Reject overlapping FEM calls using the same canonical working directory.
+
+    Hold the OS-backed lock throughout workspace preparation, result cleanup,
+    meshing, solver execution and result reading. The lock file stays outside
+    the results directory so cleanup cannot remove it. Its presence alone does
+    not mean the workspace is locked; the OS releases the lock on process exit.
+    This does not make Gmsh or concurrent calls in different directories thread-safe.
+
+    :param simulation: FEM entrypoint accepting a fem_input DTO as its first argument.
+    :return: Wrapped FEM entrypoint with exclusive workspace access.
+    """
+    @wraps(simulation)
+    def wrapped(fem_input, *args, **kwargs):
+        working_directory = os.path.realpath(os.path.abspath(fem_input.working_directory))
+        os.makedirs(working_directory, exist_ok=True)
+        lock = FileLock(os.path.join(working_directory, ".femmt_simulation.lock"))
+        try:
+            lock.acquire(timeout=0)
+        except Timeout as exc:
+            raise RuntimeError(
+                f"FEM working directory is already in use: {working_directory}. "
+                "Use a different working directory for each concurrent simulation."
+            ) from exc
+        try:
+            # Do not mutate the caller's DTO; anchor all paths before simulate() changes cwd.
+            local_input = copy(fem_input)
+            local_input.working_directory = working_directory
+            return simulation(local_input, *args, **kwargs)
+        finally:
+            lock.release()
+
+    return wrapped
 
 
 def _copy_electro_magnetic_necessary_files(src_folder: str, dest_folder: str):
