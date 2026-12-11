@@ -853,10 +853,10 @@ class StackedTransformerOptimization:
             Save the configuration file as pickle file on the disk.
 
             :param config: configuration
-            :type config: InductorOptimizationDTO
+            :type config: StoSingleInputConfig
             """
             # convert config path to an absolute filepath
-            config.inductor_optimization_directory = os.path.abspath(config.stacked_transformer_optimization_directory)
+            config.stacked_transformer_optimization_directory = os.path.abspath(config.stacked_transformer_optimization_directory)
             os.makedirs(config.stacked_transformer_optimization_directory, exist_ok=True)
             with open(f"{config.stacked_transformer_optimization_directory}/{config.stacked_transformer_study_name}.pkl", 'wb') as output:
                 pickle.dump(config, output, pickle.HIGHEST_PROTOCOL)
@@ -868,8 +868,8 @@ class StackedTransformerOptimization:
 
             :param config_pickle_filepath: filepath to the pickle configuration file
             :type config_pickle_filepath: str
-            :return: Configuration file as InductorOptimizationDTO object
-            :rtype: InductorOptimizationDTO
+            :return: Configuration file as StoSingleInputConfig object
+            :rtype: StoSingleInputConfig
             """
             with open(config_pickle_filepath, 'rb') as pickle_file_data:
                 return pickle.load(pickle_file_data)
@@ -1142,8 +1142,8 @@ class StackedTransformerOptimization:
                                                         fem_input.insulations.iso_window_top_core_left, fem_input.insulations.iso_window_top_core_right)
             insulation.add_bottom_section_core_insulations(fem_input.insulations.iso_window_bot_core_top, fem_input.insulations.iso_window_bot_core_bot,
                                                            fem_input.insulations.iso_window_bot_core_left, fem_input.insulations.iso_window_bot_core_right)
-            insulation.add_winding_insulations([[fem_input.insulations.iso_primary_to_primary, fem_input.insulations.iso_secondary_to_secondary],
-                                                [fem_input.insulations.iso_secondary_to_secondary, fem_input.insulations.iso_primary_to_primary]])
+            insulation.add_winding_insulations([[fem_input.insulations.iso_primary_to_primary, fem_input.insulations.iso_primary_to_secondary],
+                                                [fem_input.insulations.iso_primary_to_secondary, fem_input.insulations.iso_secondary_to_secondary]])
             geo.set_insulation(insulation)
 
             winding_window_top, winding_window_bot = fmt.create_stacked_winding_windows(core, insulation)
@@ -1152,12 +1152,12 @@ class StackedTransformerOptimization:
             vww_bot = winding_window_bot.split_window(fmt.WindingWindowSplit.NoSplit)
 
             # 6. set conductor parameters
-            winding1 = fmt.Conductor(0, fmt.ConductorMaterial.Copper)
+            winding1 = fmt.Conductor(0, fmt.ConductorMaterial.Copper, temperature=fem_input.temperature)
             primary_litz_wire = fmt.litz_database()[fem_input.primary_litz_wire_name]
             winding1.set_litz_round_conductor(primary_litz_wire['conductor_radii'], primary_litz_wire['strands_numbers'],
                                               primary_litz_wire['strand_radii'], None, fmt.ConductorArrangement.Square)
 
-            winding2 = fmt.Conductor(1, fmt.ConductorMaterial.Copper)
+            winding2 = fmt.Conductor(1, fmt.ConductorMaterial.Copper, temperature=fem_input.temperature)
             secondary_litz_wire = fmt.litz_database()[fem_input.secondary_litz_wire_name]
             winding2.set_litz_round_conductor(secondary_litz_wire['conductor_radii'], secondary_litz_wire['strands_numbers'],
                                               secondary_litz_wire['strand_radii'], None, fmt.ConductorArrangement.Square)
