@@ -762,7 +762,7 @@ def litz_database() -> dict:
 
     litz_dict["2.28x1000x0.05"] = {"strands_numbers": 1000,
                                    "strand_radii": 0.05e-3 / 2,
-                                   "conductor_radii": 2.28e-3,
+                                   "conductor_radii": 2.28e-3 / 2,
                                    "ff": None,
                                    "manufacturer": "PACK",
                                    "material_number": "30-0057",
