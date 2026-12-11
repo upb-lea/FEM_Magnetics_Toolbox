@@ -3657,8 +3657,8 @@ class MagneticComponent:
 
         :param visualize_last_fem_simulation: Show last FEM simulation result. Defaults to False.
         :type visualize_last_fem_simulation: bool
-        :param skin_mesh_factor:
-        :type skin_mesh_factor: bool
+        :param skin_mesh_factor: Skin-depth mesh factor used for geometry generation and the excitation sweep.
+        :type skin_mesh_factor: float
         :param I0: exciting peak current in A. For all transformers, this value is used in all windings.
         :type I0: float
         :param op_frequency: operating frequency in Hz
@@ -3677,7 +3677,8 @@ class MagneticComponent:
             self.high_level_geo_gen(frequency=op_frequency, skin_mesh_factor=skin_mesh_factor)
             frequencies, currents, phases = ff.create_open_circuit_excitation_sweep(I0, len(self.windings), op_frequency)
             self.excitation_sweep(frequency_list=frequencies, current_list_list=currents, phi_deg_list_list=phases,
-                                  show_last_fem_simulation=visualize_last_fem_simulation, perform_saturation_pre_check=False)
+                                  show_last_fem_simulation=visualize_last_fem_simulation, skin_mesh_factor=skin_mesh_factor,
+                                  perform_saturation_pre_check=False)
 
             # Post-Processing
             log = self.read_log()
