@@ -1142,8 +1142,8 @@ class StackedTransformerOptimization:
                                                         fem_input.insulations.iso_window_top_core_left, fem_input.insulations.iso_window_top_core_right)
             insulation.add_bottom_section_core_insulations(fem_input.insulations.iso_window_bot_core_top, fem_input.insulations.iso_window_bot_core_bot,
                                                            fem_input.insulations.iso_window_bot_core_left, fem_input.insulations.iso_window_bot_core_right)
-            insulation.add_winding_insulations([[fem_input.insulations.iso_primary_to_primary, fem_input.insulations.iso_secondary_to_secondary],
-                                                [fem_input.insulations.iso_secondary_to_secondary, fem_input.insulations.iso_primary_to_primary]])
+            insulation.add_winding_insulations([[fem_input.insulations.iso_primary_to_primary, fem_input.insulations.iso_primary_to_secondary],
+                                                [fem_input.insulations.iso_primary_to_secondary, fem_input.insulations.iso_secondary_to_secondary]])
             geo.set_insulation(insulation)
 
             winding_window_top, winding_window_bot = fmt.create_stacked_winding_windows(core, insulation)
