@@ -853,10 +853,10 @@ class StackedTransformerOptimization:
             Save the configuration file as pickle file on the disk.
 
             :param config: configuration
-            :type config: InductorOptimizationDTO
+            :type config: StoSingleInputConfig
             """
             # convert config path to an absolute filepath
-            config.inductor_optimization_directory = os.path.abspath(config.stacked_transformer_optimization_directory)
+            config.stacked_transformer_optimization_directory = os.path.abspath(config.stacked_transformer_optimization_directory)
             os.makedirs(config.stacked_transformer_optimization_directory, exist_ok=True)
             with open(f"{config.stacked_transformer_optimization_directory}/{config.stacked_transformer_study_name}.pkl", 'wb') as output:
                 pickle.dump(config, output, pickle.HIGHEST_PROTOCOL)
@@ -868,8 +868,8 @@ class StackedTransformerOptimization:
 
             :param config_pickle_filepath: filepath to the pickle configuration file
             :type config_pickle_filepath: str
-            :return: Configuration file as InductorOptimizationDTO object
-            :rtype: InductorOptimizationDTO
+            :return: Configuration file as StoSingleInputConfig object
+            :rtype: StoSingleInputConfig
             """
             with open(config_pickle_filepath, 'rb') as pickle_file_data:
                 return pickle.load(pickle_file_data)
