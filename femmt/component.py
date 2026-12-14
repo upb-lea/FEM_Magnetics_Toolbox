@@ -1430,11 +1430,20 @@ class MagneticComponent:
         # Initial Clearing of gmsh data
         gmsh.clear()
 
-        # get model file names with correct path
-        solver_freq = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled.pro")
-        solver_time = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled_time.pro")
-        solver_electrostatic = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled_electrostatic.pro")
-        # solver_electrostatic = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled_electrostatic_2.pro")
+        # fix 2026-11-14:
+        # Keep solver arguments short: older GetDP builds use a 256-byte buffer
+        # for .pre/.res filenames. Resolve paths relative to the execution cwd
+        # before changing directory, including when FileData contains relative paths.
+        solver_directory = os.path.relpath(self.file_data.electro_magnetic_folder_path, self.file_data.working_directory)
+        solver_freq = os.path.join(solver_directory, "ind_axi_python_controlled.pro")
+        solver_time = os.path.join(solver_directory, "ind_axi_python_controlled_time.pro")
+        solver_electrostatic = os.path.join(solver_directory, "ind_axi_python_controlled_electrostatic.pro")
+
+        # old, absolute filepath version:
+        # solver_freq = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled.pro")
+        # solver_time = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled_time.pro")
+        # solver_electrostatic = os.path.join(self.file_data.electro_magnetic_folder_path, "ind_axi_python_controlled_electrostatic.pro")
+
         os.chdir(self.file_data.working_directory)
 
         if self.verbosity == Verbosity.Silent:
