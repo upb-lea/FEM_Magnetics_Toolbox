@@ -365,7 +365,10 @@ class IntegratedTransformerOptimization:
             secondary_effective_conductive_cross_section = (
                 reluctance_input.litz_dict_2["strands_numbers"] * reluctance_input.litz_dict_2["strand_radii"] ** 2 * np.pi)
             secondary_effective_conductive_radius = np.sqrt(secondary_effective_conductive_cross_section / np.pi)
-            secondary_resistance = fr.resistance_solid_wire(
+            secondary_resistance_top = fr.resistance_solid_wire(
+                reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_2_top, secondary_effective_conductive_radius,
+                material='Copper', temperature=reluctance_input.temperature)
+            secondary_resistance_bot = fr.resistance_solid_wire(
                 reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_2_bot, secondary_effective_conductive_radius,
                 material='Copper', temperature=reluctance_input.temperature)
 
@@ -421,12 +424,23 @@ class IntegratedTransformerOptimization:
 
             p_winding_2 = 0
             for count, fft_frequency in enumerate(reluctance_input.fft_frequency_list_2):
-                proximity_factor_assumption_2 = fr.calc_proximity_factor(
-                    litz_wire_name=reluctance_input.litz_wire_name_2, number_turns=reluctance_input.turns_2_bot, window_h=reluctance_input.window_h_bot,
-                    iso_core_top=reluctance_input.insulations.iso_window_bot_core_top, iso_core_bot=reluctance_input.insulations.iso_window_bot_core_bot,
-                    frequency=fft_frequency, litz_wire_material_name='Copper', temperature=reluctance_input.temperature)
-                # factor 0.5 due to RMS value needed, but fft returns peak values
-                p_winding_2 += proximity_factor_assumption_2 * secondary_resistance * 0.5 * reluctance_input.fft_amplitude_list_2[count] ** 2
+                # Use the existing secondary proximity approximation separately for each window.
+                for number_turns, window_h, iso_core_top, iso_core_bot, resistance in (
+                    (reluctance_input.turns_2_top, reluctance_input.window_h_top,
+                     reluctance_input.insulations.iso_window_top_core_top, reluctance_input.insulations.iso_window_top_core_bot,
+                     secondary_resistance_top),
+                    (reluctance_input.turns_2_bot, reluctance_input.window_h_bot,
+                     reluctance_input.insulations.iso_window_bot_core_top, reluctance_input.insulations.iso_window_bot_core_bot,
+                     secondary_resistance_bot),
+                ):
+                    if number_turns == 0:
+                        continue
+                    proximity_factor_assumption_2 = fr.calc_proximity_factor(
+                        litz_wire_name=reluctance_input.litz_wire_name_2, number_turns=number_turns, window_h=window_h,
+                        iso_core_top=iso_core_top, iso_core_bot=iso_core_bot,
+                        frequency=fft_frequency, litz_wire_material_name='Copper', temperature=reluctance_input.temperature)
+                    # factor 0.5 due to RMS value needed, but fft returns peak values
+                    p_winding_2 += proximity_factor_assumption_2 * resistance * 0.5 * reluctance_input.fft_amplitude_list_2[count] ** 2
 
             p_loss_total = p_hyst + p_winding_1_top + p_winding_1_bot + p_winding_2
 
