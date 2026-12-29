@@ -7,9 +7,9 @@ import pytest
 from femmt.optimization import ito
 
 
-@pytest.mark.parametrize("turns_top, turns_bot", [(3, 2), (0, 2), (3, 0), (0, 0)])
-def test_secondary_losses_include_both_windows(monkeypatch, turns_top, turns_bot):
-    """Each occupied window contributes losses at every secondary harmonic."""
+@pytest.fixture
+def reluctance_model_case(monkeypatch):
+    """Provide a reluctance input with deterministic loss and air-gap helpers."""
     proximity_calls = []
     resistance_calls = []
 
@@ -38,8 +38,8 @@ def test_secondary_losses_include_both_windows(monkeypatch, turns_top, turns_bot
         window_h_bot=0.02,
         turns_1_top=1,
         turns_1_bot=1,
-        turns_2_top=turns_top,
-        turns_2_bot=turns_bot,
+        turns_2_top=3,
+        turns_2_bot=2,
         target_inductance_matrix=np.eye(2),
         current_extracted_vec_1=np.zeros(3),
         current_extracted_vec_2=np.zeros(3),
@@ -66,6 +66,15 @@ def test_secondary_losses_include_both_windows(monkeypatch, turns_top, turns_bot
             iso_primary_to_primary=0.0001,
         ),
     )
+    return inputs, proximity_calls, resistance_calls
+
+
+@pytest.mark.parametrize("turns_top, turns_bot", [(3, 2), (0, 2), (3, 0), (0, 0)])
+def test_secondary_losses_include_both_windows(reluctance_model_case, turns_top, turns_bot):
+    """Each occupied window contributes losses at every secondary harmonic."""
+    inputs, proximity_calls, resistance_calls = reluctance_model_case
+    inputs.turns_2_top = turns_top
+    inputs.turns_2_bot = turns_bot
 
     output = ito.IntegratedTransformerOptimization.ReluctanceModel.single_reluctance_model_simulation(inputs)
 
@@ -93,3 +102,17 @@ def test_secondary_losses_include_both_windows(monkeypatch, turns_top, turns_bot
         for call in proximity_calls
     ] == expected_calls
     assert all(call["temperature"] == inputs.temperature for call in proximity_calls)
+
+
+def test_flux_density_peaks_include_negative_and_endpoint_samples(reluctance_model_case, monkeypatch):
+    """Peak magnitudes must not lose negative extrema or the last time sample."""
+    inputs, _, _ = reluctance_model_case
+    flux_densities = np.array([[0.1, -0.3, -0.7], [0.2, 0.1, 0.8]])
+    cross_section = np.pi * (inputs.core_inner_diameter / 2) ** 2
+    monkeypatch.setattr(ito.fr, "calculate_flux_matrix", lambda *args: flux_densities * cross_section)
+
+    output = ito.IntegratedTransformerOptimization.ReluctanceModel.single_reluctance_model_simulation(inputs)
+
+    assert output.b_max_top == pytest.approx(0.7)
+    assert output.b_max_bot == pytest.approx(0.8)
+    assert output.b_max_middle == pytest.approx(1.5)

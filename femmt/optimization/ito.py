@@ -452,9 +452,9 @@ class IntegratedTransformerOptimization:
                 p_hyst_top=p_top,
                 p_hyst_bot=p_bot,
                 p_hyst_middle=p_middle,
-                b_max_top=np.max(flux_density_top_interp),
-                b_max_bot=np.max(flux_density_bot_interp),
-                b_max_middle=np.max(flux_density_middle_interp),
+                b_max_top=np.max(np.abs(flux_density_top)),
+                b_max_bot=np.max(np.abs(flux_density_bot)),
+                b_max_middle=np.max(np.abs(flux_density_middle)),
                 winding_1_loss=p_winding_1_top + p_winding_1_bot,
                 winding_2_loss=p_winding_2,
                 l_top_air_gap=l_top_air_gap,
@@ -483,6 +483,9 @@ class IntegratedTransformerOptimization:
             :param target_and_fixed_parameters: Target and fixed parameters
             :type target_and_fixed_parameters: StoTargetAndFixedParameters
             """
+            if not np.isfinite(config.factor_max_flux_density) or config.factor_max_flux_density <= 0:
+                raise ValueError("factor_max_flux_density must be finite and greater than zero.")
+
             # fixed cores
             if config.core_name_list is not None:
                 # using fixed core sizes from the database with flexible height.
@@ -529,6 +532,14 @@ class IntegratedTransformerOptimization:
                 if material_dto.material_name == material_name:
                     material_dto: mdb.MaterialCurve = material_dto
                     magnet_material_model = target_and_fixed_parameters.magnet_hub_model_list[count]
+                    break
+            else:
+                raise ValueError(f"No material data found for {material_name!r}.")
+
+            saturation_flux_density = material_dto.saturation_flux_density
+            if not np.isfinite(saturation_flux_density) or saturation_flux_density <= 0:
+                raise ValueError(f"Invalid saturation flux density for material {material_name!r}.")
+            max_flux_density = config.factor_max_flux_density * saturation_flux_density
 
             # calculation of window_h_top: assumption: winding ist stacked
             available_width_top = window_w - config.insulations.iso_window_top_core_left - config.insulations.iso_window_top_core_right
@@ -624,6 +635,15 @@ class IntegratedTransformerOptimization:
                 reluctance_output = IntegratedTransformerOptimization.ReluctanceModel.single_reluctance_model_simulation(reluctance_model_intput)
             except ValueError as e:
                 print(e)
+                return float('nan'), float('nan')
+
+            peak_flux_densities = np.array([
+                reluctance_output.b_max_top,
+                reluctance_output.b_max_bot,
+                reluctance_output.b_max_middle,
+            ])
+            if not np.all(np.isfinite(peak_flux_densities)) or np.any(np.abs(peak_flux_densities) > max_flux_density):
+                logger.debug("Flux density limit exceeded: peaks=%s T, limit=%s T", peak_flux_densities, max_flux_density)
                 return float('nan'), float('nan')
 
             # set additional attributes
