@@ -60,8 +60,6 @@ class ItoSingleInputConfig:
     n_1_bot_min_max_list: list
     n_2_top_min_max_list: list
     n_2_bot_min_max_list: list
-    # Maximum absolute flux density relative to the material saturation flux density.
-    factor_max_flux_density: float
     litz_wire_list_1: list[str]
     litz_wire_list_2: list[str]
     temperature: float

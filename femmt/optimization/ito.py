@@ -483,9 +483,6 @@ class IntegratedTransformerOptimization:
             :param target_and_fixed_parameters: Target and fixed parameters
             :type target_and_fixed_parameters: StoTargetAndFixedParameters
             """
-            if not np.isfinite(config.factor_max_flux_density) or config.factor_max_flux_density <= 0:
-                raise ValueError("factor_max_flux_density must be finite and greater than zero.")
-
             # fixed cores
             if config.core_name_list is not None:
                 # using fixed core sizes from the database with flexible height.
@@ -539,7 +536,6 @@ class IntegratedTransformerOptimization:
             saturation_flux_density = material_dto.saturation_flux_density
             if not np.isfinite(saturation_flux_density) or saturation_flux_density <= 0:
                 raise ValueError(f"Invalid saturation flux density for material {material_name!r}.")
-            max_flux_density = config.factor_max_flux_density * saturation_flux_density
 
             # calculation of window_h_top: assumption: winding ist stacked
             available_width_top = window_w - config.insulations.iso_window_top_core_left - config.insulations.iso_window_top_core_right
@@ -642,8 +638,8 @@ class IntegratedTransformerOptimization:
                 reluctance_output.b_max_bot,
                 reluctance_output.b_max_middle,
             ])
-            if not np.all(np.isfinite(peak_flux_densities)) or np.any(np.abs(peak_flux_densities) > max_flux_density):
-                logger.debug("Flux density limit exceeded: peaks=%s T, limit=%s T", peak_flux_densities, max_flux_density)
+            if not np.all(np.isfinite(peak_flux_densities)) or np.any(np.abs(peak_flux_densities) > saturation_flux_density):
+                logger.debug("Flux density limit exceeded: peaks=%s T, limit=%s T", peak_flux_densities, saturation_flux_density)
                 return float('nan'), float('nan')
 
             # set additional attributes

@@ -18,7 +18,6 @@ def objective_case(monkeypatch):
     trial.suggest_categorical.side_effect = lambda name, choices: choices[0]
     trial.suggest_int.side_effect = lambda name, low, high: low
     config = SimpleNamespace(
-        factor_max_flux_density=0.8,
         core_name_list=["test-core"],
         n_1_top_min_max_list=[1, 1],
         n_1_bot_min_max_list=[1, 1],
@@ -61,18 +60,20 @@ def objective_case(monkeypatch):
 
 
 @pytest.mark.parametrize("peaks, accepted", [
-    ((0.39, 0.2, 0.3), True),
-    ((0.4, 0.4, 0.4), True),
-    ((0.401, 0.0, 0.0), False),
-    ((0.0, 0.401, 0.0), False),
-    ((0.0, 0.0, 0.401), False),
-    ((-0.401, 0.0, 0.0), False),
+    ((0.49, 0.2, 0.3), True),
+    ((0.5, 0.5, 0.5), True),
+    ((0.401, 0.0, 0.0), True),
+    ((-0.5, 0.0, 0.0), True),
+    ((0.501, 0.0, 0.0), False),
+    ((0.0, 0.501, 0.0), False),
+    ((0.0, 0.0, 0.501), False),
+    ((-0.501, 0.0, 0.0), False),
     ((np.nan, 0.0, 0.0), False),
     ((0.0, np.inf, 0.0), False),
     ((0.0, 0.0, -np.inf), False),
 ])
 def test_objective_enforces_selected_material_flux_limit(objective_case, peaks, accepted):
-    """All three regions must respect the chosen material's 0.4 T limit."""
+    """All three regions must respect the chosen material's 0.5 T saturation limit."""
     trial, config, fixed, output, simulate = objective_case
     output.b_max_top, output.b_max_bot, output.b_max_middle = peaks
 
@@ -84,18 +85,6 @@ def test_objective_enforces_selected_material_flux_limit(objective_case, peaks, 
         assert result == (output.volume, output.p_loss)
     else:
         assert np.all(np.isnan(result))
-
-
-@pytest.mark.parametrize("factor", [0.0, -0.1, np.nan, np.inf])
-def test_objective_rejects_invalid_flux_density_factor(objective_case, factor):
-    """A nonpositive or nonfinite factor is a configuration error."""
-    trial, config, fixed, _, simulate = objective_case
-    config.factor_max_flux_density = factor
-
-    with pytest.raises(ValueError, match="factor_max_flux_density"):
-        ito.IntegratedTransformerOptimization.ReluctanceModel.objective(trial, config, fixed)
-
-    simulate.assert_not_called()
 
 
 @pytest.mark.parametrize("saturation", [0.0, -0.5, np.nan, np.inf])
