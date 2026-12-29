@@ -339,7 +339,7 @@ class IntegratedTransformerOptimization:
             primary_effective_conductive_radius = np.sqrt(primary_effective_conductive_cross_section / np.pi)
             primary_resistance_top = fr.resistance_solid_wire(
                 reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_1_top,
-                primary_effective_conductive_radius, material='Copper')
+                primary_effective_conductive_radius, material='Copper', temperature=reluctance_input.temperature)
 
             number_bot_prim_turns_per_column = (
                 int((reluctance_input.window_h_bot - reluctance_input.insulations.iso_window_bot_core_top - \
@@ -349,24 +349,24 @@ class IntegratedTransformerOptimization:
                 # single row window only
                 primary_resistance_bot_inner = fr.resistance_solid_wire(
                     reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_1_bot,
-                    primary_effective_conductive_radius, material='Copper')
+                    primary_effective_conductive_radius, material='Copper', temperature=reluctance_input.temperature)
                 primary_resistance_bot_outer = 0
             else:
                 # multiple row window
                 primary_resistance_bot_inner = fr.resistance_solid_wire(
                     reluctance_input.core_inner_diameter, reluctance_input.window_w, number_bot_prim_turns_per_column,
-                    primary_effective_conductive_radius, material='Copper')
+                    primary_effective_conductive_radius, material='Copper', temperature=reluctance_input.temperature)
 
                 primary_resistance_bot_outer = fr.resistance_solid_wire(
                     reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_1_bot - number_bot_prim_turns_per_column,
-                    primary_effective_conductive_radius, material='Copper')
+                    primary_effective_conductive_radius, material='Copper', temperature=reluctance_input.temperature)
 
             secondary_effective_conductive_cross_section = (
                 reluctance_input.litz_dict_2["strands_numbers"] * reluctance_input.litz_dict_2["strand_radii"] ** 2 * np.pi)
             secondary_effective_conductive_radius = np.sqrt(secondary_effective_conductive_cross_section / np.pi)
             secondary_resistance = fr.resistance_solid_wire(
                 reluctance_input.core_inner_diameter, reluctance_input.window_w, reluctance_input.turns_2_bot, secondary_effective_conductive_radius,
-                material='Copper')
+                material='Copper', temperature=reluctance_input.temperature)
 
             winding_area_1_top = (
                 2 * reluctance_input.litz_dict_1["conductor_radii"] * \
