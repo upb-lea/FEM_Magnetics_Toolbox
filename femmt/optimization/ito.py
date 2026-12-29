@@ -949,7 +949,7 @@ class IntegratedTransformerOptimization:
             :type config: InductorOptimizationDTO
             """
             # convert config path to an absolute filepath
-            config.inductor_optimization_directory = os.path.abspath(config.integrated_transformer_optimization_directory)
+            config.integrated_transformer_optimization_directory = os.path.abspath(config.integrated_transformer_optimization_directory)
             os.makedirs(config.integrated_transformer_optimization_directory, exist_ok=True)
             with open(f"{config.integrated_transformer_optimization_directory}/{config.integrated_transformer_study_name}.pkl", 'wb') as output:
                 pickle.dump(config, output, pickle.HIGHEST_PROTOCOL)
