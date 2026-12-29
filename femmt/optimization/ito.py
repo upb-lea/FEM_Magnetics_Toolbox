@@ -23,6 +23,9 @@ from femmt.optimization.ito_dtos import *
 import femmt.optimization.ito_functions as itof
 import femmt
 
+logger = logging.getLogger(__name__)
+
+
 class MyJSONEncoder(json.JSONEncoder):
     """
     Class to transform dicts with numpy arrays to json.
