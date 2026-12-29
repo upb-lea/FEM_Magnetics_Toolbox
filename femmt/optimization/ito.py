@@ -654,10 +654,19 @@ class IntegratedTransformerOptimization:
             trial.set_user_attr('b_max_top', reluctance_output.b_max_top)
             trial.set_user_attr('b_max_bot', reluctance_output.b_max_bot)
             trial.set_user_attr('b_max_middle', reluctance_output.b_max_middle)
+            # All three regions use the same cross-section in this reluctance model.
+            core_cross_section = np.pi * (core_inner_diameter / 2) ** 2
+            trial.set_user_attr('flux_top_max', float(reluctance_output.b_max_top * core_cross_section))
+            trial.set_user_attr('flux_bot_max', float(reluctance_output.b_max_bot * core_cross_section))
+            trial.set_user_attr('flux_stray_max', float(reluctance_output.b_max_middle * core_cross_section))
             trial.set_user_attr('window_h_top', window_h_top)
+            trial.set_user_attr('window_h_bot', float(window_h_bot))
+            trial.set_user_attr('winding_1_loss', float(reluctance_output.winding_1_loss))
+            trial.set_user_attr('winding_2_loss', float(reluctance_output.winding_2_loss))
             trial.set_user_attr('winding_losses', reluctance_output.winding_1_loss + reluctance_output.winding_2_loss)
             trial.set_user_attr('l_top_air_gap', reluctance_output.l_top_air_gap)
             trial.set_user_attr('l_bot_air_gap', reluctance_output.l_bot_air_gap)
+            trial.set_user_attr('l_middle_air_gap', float(reluctance_output.l_middle_air_gap))
 
             return reluctance_output.volume, reluctance_output.p_loss
 

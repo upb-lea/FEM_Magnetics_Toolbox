@@ -17,35 +17,50 @@ class OptunaFemmtParser:
 
         :param frozen_trial: frozen trial (by optuna)
         :type frozen_trial: optuna.trial.FrozenTrial
+        :raises ValueError: If required result fields or the two objective values are missing.
         """
+        if frozen_trial.values is None or len(frozen_trial.values) != 2:
+            raise ValueError(f"Trial {frozen_trial.number} must contain two objective values (volume and loss).")
+
+        def get_value(*keys):
+            """Read legacy or current keys, including calculated geometry attributes."""
+            for key in keys:
+                for source in (frozen_trial.user_attrs, frozen_trial.params):
+                    if key in source:
+                        return source[key]
+            raise ValueError(
+                f"Trial {frozen_trial.number} is missing required field {keys[0]!r} "
+                f"(accepted keys: {', '.join(keys)}). Re-simulation is required for incomplete results."
+            )
+
         return ItoSingleResultFile(
             case=frozen_trial.number,
             # geometry parameters
-            air_gap_top=frozen_trial.user_attrs["air_gap_top"],
-            air_gap_bot=frozen_trial.user_attrs["air_gap_bot"],
-            air_gap_middle=frozen_trial.user_attrs["air_gap_middle"],
-            n_p_top=frozen_trial.params["n_p_top"],
-            n_p_bot=frozen_trial.params["n_p_bot"],
-            n_s_top=frozen_trial.params["n_s_top"],
-            n_s_bot=frozen_trial.params["n_s_bot"],
-            window_h_top=frozen_trial.params["window_h_top"],
-            window_h_bot=frozen_trial.params["window_h_bot"],
-            window_w=frozen_trial.params["window_w"],
-            core_material=frozen_trial.params["material"],
-            core_inner_diameter=frozen_trial.params["core_inner_diameter"],
-            litz_wire_name_1=frozen_trial.params["primary_litz_wire"],
-            litz_wire_name_2=frozen_trial.params["secondary_litz_wire"],
+            air_gap_top=get_value("air_gap_top", "l_top_air_gap"),
+            air_gap_bot=get_value("air_gap_bot", "l_bot_air_gap"),
+            air_gap_middle=get_value("air_gap_middle", "l_middle_air_gap"),
+            n_p_top=get_value("n_p_top"),
+            n_p_bot=get_value("n_p_bot"),
+            n_s_top=get_value("n_s_top"),
+            n_s_bot=get_value("n_s_bot"),
+            window_h_top=get_value("window_h_top"),
+            window_h_bot=get_value("window_h_bot"),
+            window_w=get_value("window_w"),
+            core_material=get_value("material", "material_name"),
+            core_inner_diameter=get_value("core_inner_diameter"),
+            litz_wire_name_1=get_value("primary_litz_wire", "litz_name_1"),
+            litz_wire_name_2=get_value("secondary_litz_wire", "litz_name_2"),
 
             # reluctance model results
-            flux_top_max=frozen_trial.user_attrs["flux_top_max"],
-            flux_bot_max=frozen_trial.user_attrs["flux_bot_max"],
-            flux_stray_max=frozen_trial.user_attrs["flux_stray_max"],
-            flux_density_top_max=frozen_trial.user_attrs["flux_density_top_max"],
-            flux_density_bot_max=frozen_trial.user_attrs["flux_density_bot_max"],
-            flux_density_stray_max=frozen_trial.user_attrs["flux_density_stray_max"],
-            p_hyst=frozen_trial.user_attrs["p_hyst"],
-            litz_wire_loss_1=frozen_trial.user_attrs["primary_litz_wire_loss"],
-            litz_wire_loss_2=frozen_trial.user_attrs["secondary_litz_wire_loss"],
+            flux_top_max=get_value("flux_top_max"),
+            flux_bot_max=get_value("flux_bot_max"),
+            flux_stray_max=get_value("flux_stray_max"),
+            flux_density_top_max=get_value("flux_density_top_max", "b_max_top"),
+            flux_density_bot_max=get_value("flux_density_bot_max", "b_max_bot"),
+            flux_density_stray_max=get_value("flux_density_stray_max", "b_max_middle"),
+            p_hyst=get_value("p_hyst"),
+            litz_wire_loss_1=get_value("primary_litz_wire_loss", "winding_1_loss"),
+            litz_wire_loss_2=get_value("secondary_litz_wire_loss", "winding_2_loss"),
             core_2daxi_total_volume=frozen_trial.values[0],
             total_loss=frozen_trial.values[1],
         )
