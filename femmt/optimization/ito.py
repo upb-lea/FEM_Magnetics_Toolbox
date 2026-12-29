@@ -459,7 +459,8 @@ class IntegratedTransformerOptimization:
             Objective function to optimize. Uses reluctance model calculation.
 
             Once core_name_list is not None, the objective function uses fixed core sizes. Cores are picked from the core_database().
-            Otherwise, core_inner_diameter_min_max_list, window_w_min_max_list and window_h_bot_min_max_list are used.
+            Otherwise, core_inner_diameter_min_max_list, window_w_min_max_list,
+            window_h_top_min_max_list and window_h_bot_min_max_list are used.
 
             :param trial: Optuna trial
             :type trial: optuna.Trial
@@ -476,12 +477,18 @@ class IntegratedTransformerOptimization:
                 core_inner_diameter = core["core_inner_diameter"]
                 window_w = core["window_w"]
                 window_h_half_max = (core["window_h"] - core_inner_diameter / 4) / 2
+                window_h_top_min = window_h_bot_min = 0.0
+                window_h_top_max = window_h_bot_max = window_h_half_max
 
                 trial.set_user_attr('core_inner_diameter', core_inner_diameter)
                 trial.set_user_attr('window_w', window_w)
 
             else:
                 # using arbitrary core sizes
+                if config.window_h_top_min_max_list is None or config.window_h_bot_min_max_list is None:
+                    raise ValueError("Free core dimensions require both window_h_top_min_max_list and window_h_bot_min_max_list.")
+                window_h_top_min, window_h_top_max = config.window_h_top_min_max_list
+                window_h_bot_min, window_h_bot_max = config.window_h_bot_min_max_list
                 core_inner_diameter = trial.suggest_float("core_inner_diameter", config.core_inner_diameter_min_max_list[0],
                                                           config.core_inner_diameter_min_max_list[1])
                 window_w = trial.suggest_float("window_w", config.window_w_min_max_list[0], config.window_w_min_max_list[1])
@@ -543,8 +550,9 @@ class IntegratedTransformerOptimization:
                 return float('nan'), float('nan')
             window_h_top = (window_h_1_top + window_h_2_top + config.insulations.iso_primary_to_secondary + \
                             config.insulations.iso_window_top_core_top + config.insulations.iso_window_top_core_bot)
-            if window_h_top > window_h_half_max:
-                logging.warning("window_h_top > window_h_half_max")
+            window_h_top = max(window_h_top, window_h_top_min)
+            if window_h_top > window_h_top_max:
+                logging.warning("window_h_top > window_h_top_max")
                 return float('nan'), float('nan')
 
             # height of bot core needed
@@ -554,8 +562,9 @@ class IntegratedTransformerOptimization:
                 return float('nan'), float('nan')
             window_h_bot = (window_h_1_bot + window_h_2_bot + config.insulations.iso_primary_to_secondary + \
                             config.insulations.iso_window_bot_core_top + config.insulations.iso_window_bot_core_bot)
-            if window_h_bot > window_h_half_max:
-                logging.warning("window_h_bot > window_h_half_max")
+            window_h_bot = max(window_h_bot, window_h_bot_min)
+            if window_h_bot > window_h_bot_max:
+                logging.warning("window_h_bot > window_h_bot_max")
                 return float('nan'), float('nan')
 
             reluctance_model_intput = ItoReluctanceModelInput(
