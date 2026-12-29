@@ -210,6 +210,7 @@ class IntegratedTransformerOptimization:
             magnet_hub_model_list=magnet_model_list,
             current_extracted_1_vec=current_extracted_1_vec,
             current_extracted_2_vec=current_extracted_2_vec,
+            material_name_list=list(config.material_list),
             material_complex_mu_r_list=material_data_list,
             fundamental_frequency=fundamental_frequency,
             target_inductance_matrix=target_inductance_matrix,
@@ -573,6 +574,7 @@ class IntegratedTransformerOptimization:
                 litz_wire_diameter_2=litz_diameter_2,
 
                 insulations=config.insulations,
+                material_name=material_name,
                 material_complex_mu_r=material_dto,
                 magnet_material_model=magnet_material_model,
 
