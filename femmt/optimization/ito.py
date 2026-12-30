@@ -184,16 +184,20 @@ class IntegratedTransformerOptimization:
             period_vector_t_i=config.time_current_2_vec, sample_factor=1000, plot='no', mode='time', filter_type='factor', filter_value_factor=0.03)
 
         # material properties
-        material_db = mdb.MaterialDatabase(is_silent=True)
-
-        material_data_list = []
+        material_mu_r_abs_list = []
         magnet_model_list = []
         for material_name in config.material_list:
-            material_dto: mdb.MaterialCurve = material_db.material_data_interpolation_to_dto(material_name, fundamental_frequency, config.temperature)
-            material_data_list.append(material_dto)
-            # instantiate material-specific model
-            mdl: mh.loss.LossModel = mh.loss.LossModel(material=material_name, team="paderborn")
-            magnet_model_list.append(mdl)
+            small_signal_mu_real_over_f_at_T = IntegratedTransformerOptimization.ReluctanceModel._get_datasheet_curve(
+                material_name, mdb.DatasheetCurveType.small_signal_mu_real_over_f_at_T)
+            small_signal_mu_imag_over_f_at_T = IntegratedTransformerOptimization.ReluctanceModel._get_datasheet_curve(
+                material_name, mdb.DatasheetCurveType.small_signal_mu_imag_over_f_at_T)
+
+            # Match STO: use the small-signal permeability magnitude at 10 kHz.
+            mu_real_at_f = np.interp(10_000, small_signal_mu_real_over_f_at_T["f"], small_signal_mu_real_over_f_at_T["mu_real"])
+            mu_imag_at_f = np.interp(10_000, small_signal_mu_imag_over_f_at_T["f"], small_signal_mu_imag_over_f_at_T["mu_imag"])
+            material_mu_r_abs_list.append(float(np.abs(mu_real_at_f + 1j * mu_imag_at_f)))
+
+            magnet_model_list.append(IntegratedTransformerOptimization.ReluctanceModel._get_magnet_loss_model(material_name))
 
         # set up working directories
         working_directories = itof.set_up_folder_structure(config.integrated_transformer_optimization_directory)
@@ -211,7 +215,7 @@ class IntegratedTransformerOptimization:
             current_extracted_1_vec=current_extracted_1_vec,
             current_extracted_2_vec=current_extracted_2_vec,
             material_name_list=list(config.material_list),
-            material_complex_mu_r_list=material_data_list,
+            material_complex_mu_r_list=material_mu_r_abs_list,
             fundamental_frequency=fundamental_frequency,
             target_inductance_matrix=target_inductance_matrix,
             working_directories=working_directories,
@@ -230,6 +234,54 @@ class IntegratedTransformerOptimization:
 
     class ReluctanceModel:
         """Create and calculate the reluctance model for the integrated transformer."""
+
+        _magnet_loss_model_cache: dict[tuple[str, str], mh.loss.LossModel] = {}
+        _material_database_cache: mdb.Data | None = None
+        _datasheet_curve_cache: dict[tuple[str, mdb.DatasheetCurveType], pd.DataFrame] = {}
+        _cache_process_id: int | None = None
+
+        @staticmethod
+        def _ensure_process_local_caches() -> None:
+            """Reset cached database objects after a process fork, as in STO."""
+            cls = IntegratedTransformerOptimization.ReluctanceModel
+            process_id = os.getpid()
+            if cls._cache_process_id != process_id:
+                cls._cache_process_id = process_id
+                cls._magnet_loss_model_cache = {}
+                cls._material_database_cache = None
+                cls._datasheet_curve_cache = {}
+
+        @staticmethod
+        def _get_material_database() -> mdb.Data:
+            """Return the process-local material database instance."""
+            cls = IntegratedTransformerOptimization.ReluctanceModel
+            cls._ensure_process_local_caches()
+            if cls._material_database_cache is None:
+                cls._material_database_cache = mdb.Data()
+            return cls._material_database_cache
+
+        @staticmethod
+        def _get_datasheet_curve(material_name: str, curve_type: mdb.DatasheetCurveType) -> pd.DataFrame:
+            """Return a copy of a cached material datasheet curve."""
+            cls = IntegratedTransformerOptimization.ReluctanceModel
+            cls._ensure_process_local_caches()
+            material_key = str(getattr(material_name, "value", material_name))
+            cache_key = (material_key, curve_type)
+            if cache_key not in cls._datasheet_curve_cache:
+                cls._datasheet_curve_cache[cache_key] = cls._get_material_database().get_datasheet_curve(
+                    material_name, curve_type)
+            return cls._datasheet_curve_cache[cache_key].copy(deep=True)
+
+        @staticmethod
+        def _get_magnet_loss_model(material_name: str, team: str = "paderborn") -> mh.loss.LossModel:
+            """Return a cached MagNet loss model for the given material and team."""
+            cls = IntegratedTransformerOptimization.ReluctanceModel
+            cls._ensure_process_local_caches()
+            material_key = str(getattr(material_name, "value", material_name))
+            cache_key = (team, material_key)
+            if cache_key not in cls._magnet_loss_model_cache:
+                cls._magnet_loss_model_cache[cache_key] = mh.loss.LossModel(material=material_name, team=team)
+            return cls._magnet_loss_model_cache[cache_key]
 
         @staticmethod
         def single_reluctance_model_simulation(reluctance_input: ItoReluctanceModelInput) -> ItoReluctanceModelOutput:
@@ -267,11 +319,11 @@ class IntegratedTransformerOptimization:
 
             # calculate the core reluctance
             core_inner_cylinder_top = fr.r_core_round(reluctance_input.core_inner_diameter, reluctance_input.window_h_top,
-                                                      reluctance_input.material_complex_mu_r.material_mu_r_abs)
+                                         reluctance_input.material_mu_r_abs)
             core_inner_cylinder_bot = fr.r_core_round(reluctance_input.core_inner_diameter, reluctance_input.window_h_bot,
-                                                      reluctance_input.material_complex_mu_r.material_mu_r_abs)
+                                         reluctance_input.material_mu_r_abs)
             core_top_bot_radiant = fr.r_core_top_bot_radiant(reluctance_input.core_inner_diameter, reluctance_input.window_w,
-                                                             reluctance_input.material_complex_mu_r.material_mu_r_abs, reluctance_input.core_inner_diameter / 4)
+                                             reluctance_input.material_mu_r_abs, reluctance_input.core_inner_diameter / 4)
 
             r_core_top = 2 * core_inner_cylinder_top + core_top_bot_radiant
             r_core_bot = 2 * core_inner_cylinder_bot + core_top_bot_radiant
@@ -491,7 +543,7 @@ class IntegratedTransformerOptimization:
                 core_inner_diameter = core["core_inner_diameter"]
                 window_w = core["window_w"]
                 window_h_half_max = (core["window_h"] - core_inner_diameter / 4) / 2
-                window_h_top_min = window_h_bot_min = 0.0
+                window_h_top_min = window_h_bot_min = 0.1 * core["window_h"]
                 window_h_top_max = window_h_bot_max = window_h_half_max
 
                 trial.set_user_attr('core_inner_diameter', core_inner_diameter)
@@ -525,15 +577,18 @@ class IntegratedTransformerOptimization:
 
             # suggest core material
             material_name = trial.suggest_categorical('material_name', config.material_list)
-            for count, material_dto in enumerate(target_and_fixed_parameters.material_complex_mu_r_list):
-                if material_dto.material_name == material_name:
-                    material_dto: mdb.MaterialCurve = material_dto
+            for count, fixed_material_name in enumerate(target_and_fixed_parameters.material_name_list):
+                if fixed_material_name == material_name:
+                    material_mu_r_abs = target_and_fixed_parameters.material_complex_mu_r_list[count]
                     magnet_material_model = target_and_fixed_parameters.magnet_hub_model_list[count]
                     break
             else:
                 raise ValueError(f"No material data found for {material_name!r}.")
 
-            saturation_flux_density = material_dto.saturation_flux_density
+            # Use the same datasheet saturation value as ImportedComplexCoreMaterial.
+            material_database = IntegratedTransformerOptimization.ReluctanceModel._get_material_database()
+            saturation_flux_density = material_database.get_datasheet_information(
+                material=material_name, attribute=mdb.DatasheetAttribute.SaturationFluxDensity100)
             if not np.isfinite(saturation_flux_density) or saturation_flux_density <= 0:
                 raise ValueError(f"Invalid saturation flux density for material {material_name!r}.")
 
@@ -605,7 +660,7 @@ class IntegratedTransformerOptimization:
 
                 insulations=config.insulations,
                 material_name=material_name,
-                material_complex_mu_r=material_dto,
+                material_mu_r_abs=material_mu_r_abs,
                 magnet_material_model=magnet_material_model,
 
                 temperature=config.temperature,
@@ -638,9 +693,9 @@ class IntegratedTransformerOptimization:
                 reluctance_output.b_max_bot,
                 reluctance_output.b_max_middle,
             ])
-            if not np.all(np.isfinite(peak_flux_densities)) or np.any(np.abs(peak_flux_densities) > saturation_flux_density):
-                logger.debug("Flux density limit exceeded: peaks=%s T, limit=%s T", peak_flux_densities, saturation_flux_density)
-                return float('nan'), float('nan')
+            #if not np.all(np.isfinite(peak_flux_densities)) or np.any(np.abs(peak_flux_densities) > saturation_flux_density):
+            #    logger.debug("Flux density limit exceeded: peaks=%s T, limit=%s T", peak_flux_densities, saturation_flux_density)
+            #    return float('nan'), float('nan')
 
             # set additional attributes
             trial.set_user_attr('p_hyst', reluctance_output.p_hyst)

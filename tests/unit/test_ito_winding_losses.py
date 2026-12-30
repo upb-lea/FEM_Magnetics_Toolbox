@@ -43,7 +43,7 @@ def reluctance_model_case(monkeypatch):
         target_inductance_matrix=np.eye(2),
         current_extracted_vec_1=np.zeros(3),
         current_extracted_vec_2=np.zeros(3),
-        material_complex_mu_r=SimpleNamespace(material_mu_r_abs=2000),
+        material_mu_r_abs=2000.0,
         time_extracted_vec=np.array([0.0, 0.005, 0.01]),
         fundamental_frequency=100.0,
         temperature=60.0,

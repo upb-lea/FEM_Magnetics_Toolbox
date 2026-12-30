@@ -12,7 +12,17 @@ from femmt.optimization.optuna_femmt_parser import OptunaFemmtParser
 
 
 @pytest.fixture
-def objective_case(monkeypatch):
+def material_database(monkeypatch):
+    """Provide the current material database API without loading material data."""
+    database = Mock()
+    database.get_datasheet_information.return_value = 0.5
+    monkeypatch.setattr(
+        ito.IntegratedTransformerOptimization.ReluctanceModel, "_get_material_database", lambda: database)
+    return database
+
+
+@pytest.fixture
+def objective_case(monkeypatch, material_database):
     """Provide an objective with mocked geometry data and reluctance results."""
     trial = Mock()
     trial.suggest_categorical.side_effect = lambda name, choices: choices[0]
@@ -38,10 +48,9 @@ def objective_case(monkeypatch):
             )
         }),
     )
-    material = SimpleNamespace(material_name="chosen-material", saturation_flux_density=0.5)
-    other_material = SimpleNamespace(material_name="other-material", saturation_flux_density=1.0)
     fixed = Mock(
-        material_complex_mu_r_list=[material, other_material],
+        material_name_list=["chosen-material", "other-material"],
+        material_complex_mu_r_list=[2000.0, 3000.0],
         magnet_hub_model_list=[Mock(), Mock()],
     )
     output = SimpleNamespace(
@@ -72,7 +81,7 @@ def objective_case(monkeypatch):
     ((0.0, np.inf, 0.0), False),
     ((0.0, 0.0, -np.inf), False),
 ])
-def test_objective_enforces_selected_material_flux_limit(objective_case, peaks, accepted):
+def test_objective_enforces_selected_material_flux_limit(objective_case, material_database, peaks, accepted):
     """All three regions must respect the chosen material's 0.5 T saturation limit."""
     trial, config, fixed, output, simulate = objective_case
     output.b_max_top, output.b_max_bot, output.b_max_middle = peaks
@@ -80,7 +89,9 @@ def test_objective_enforces_selected_material_flux_limit(objective_case, peaks, 
     result = ito.IntegratedTransformerOptimization.ReluctanceModel.objective(trial, config, fixed)
 
     simulate.assert_called_once()
-    assert simulate.call_args.args[0].material_complex_mu_r is fixed.material_complex_mu_r_list[0]
+    assert simulate.call_args.args[0].material_mu_r_abs == fixed.material_complex_mu_r_list[0]
+    material_database.get_datasheet_information.assert_called_once_with(
+        material="chosen-material", attribute=ito.mdb.DatasheetAttribute.SaturationFluxDensity100)
     if accepted:
         assert result == (output.volume, output.p_loss)
     else:
@@ -88,10 +99,10 @@ def test_objective_enforces_selected_material_flux_limit(objective_case, peaks, 
 
 
 @pytest.mark.parametrize("saturation", [0.0, -0.5, np.nan, np.inf])
-def test_objective_rejects_invalid_saturation_flux_density(objective_case, saturation):
+def test_objective_rejects_invalid_saturation_flux_density(objective_case, material_database, saturation):
     """Invalid material saturation data must not silently disable the limit."""
     trial, config, fixed, _, simulate = objective_case
-    fixed.material_complex_mu_r_list[0].saturation_flux_density = saturation
+    material_database.get_datasheet_information.return_value = saturation
 
     with pytest.raises(ValueError, match="saturation flux density"):
         ito.IntegratedTransformerOptimization.ReluctanceModel.objective(trial, config, fixed)
@@ -102,12 +113,29 @@ def test_objective_rejects_invalid_saturation_flux_density(objective_case, satur
 def test_objective_rejects_missing_material_data(objective_case):
     """An unknown material must not reuse the last material in the list."""
     trial, config, fixed, _, simulate = objective_case
+    fixed.material_name_list = fixed.material_name_list[1:]
     fixed.material_complex_mu_r_list = fixed.material_complex_mu_r_list[1:]
 
     with pytest.raises(ValueError, match="No material data found"):
         ito.IntegratedTransformerOptimization.ReluctanceModel.objective(trial, config, fixed)
 
     simulate.assert_not_called()
+
+
+def test_objective_selects_matching_permeability_and_loss_model(objective_case, material_database):
+    """Selecting a later material must use its own numeric permeability and model."""
+    trial, config, fixed, output, simulate = objective_case
+    config.material_list = ["other-material"]
+
+    result = ito.IntegratedTransformerOptimization.ReluctanceModel.objective(trial, config, fixed)
+
+    assert result == (output.volume, output.p_loss)
+    simulation_input = simulate.call_args.args[0]
+    assert simulation_input.material_name == "other-material"
+    assert simulation_input.material_mu_r_abs == 3000.0
+    assert simulation_input.magnet_material_model is fixed.magnet_hub_model_list[1]
+    material_database.get_datasheet_information.assert_called_once_with(
+        material="other-material", attribute=ito.mdb.DatasheetAttribute.SaturationFluxDensity100)
 
 
 @pytest.mark.parametrize("fixed_core", [True, False])

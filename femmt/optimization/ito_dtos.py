@@ -84,7 +84,7 @@ class ItoTargetAndFixedParameters:
     i_peak_2: float
     i_phase_deg_1: float
     i_phase_deg_2: float
-    material_name_list: list[float]
+    material_name_list: list[str]
     material_complex_mu_r_list: list[float]
     magnet_hub_model_list: list[LossModel]
     time_extracted_vec: list
@@ -162,7 +162,7 @@ class ItoReluctanceModelInput:
 
     insulations: ItoInsulation
     material_name: str
-    material_complex_mu_r: float
+    material_mu_r_abs: float
     magnet_material_model: LossModel
 
     temperature: float
