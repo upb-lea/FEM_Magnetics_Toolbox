@@ -2383,30 +2383,20 @@ def generate_voltage_matrix(component_type: str, potentials: list[list[float]], 
             # see the equivalent circuit of transformer in the description
             e = 0
             a, b, c, d = vs
-            if not flip_the_sec_terminal:
-                diffs.append([a - b,
-                              c - d,
-                              d - b,
-                              a - b - (d - b) - (c - d),
-                              d - b + c - d,
-                              a - b - (d - b),
-                              a - b + b - e,
-                              b - e,
-                              c - d + d - b + b - e,
-                              d - b + b - e
-                              ])
-            elif flip_the_sec_terminal:
-                diffs.append([a - b,
-                              d - c,
-                              d - b,
-                              a - b - (d - b) - (d - c),
-                              d - b + d - c,
-                              a - b - (d - b),
-                              a - b + b - e,
-                              b - e,
-                              d - c + d - b + b - e,
-                              d - b + b - e
-                              ])
+            if flip_the_sec_terminal:
+                # the terminals C and D change places in all ten voltages
+                c, d = d, c
+            diffs.append([a - b,
+                          c - d,
+                          d - b,
+                          a - b - (d - b) - (c - d),
+                          d - b + c - d,
+                          a - b - (d - b),
+                          a - b + b - e,
+                          b - e,
+                          c - d + d - b + b - e,
+                          d - b + b - e
+                          ])
 
     return np.array(diffs)
 
@@ -2441,7 +2431,7 @@ def distribute_potential_linearly(v_start: float, v_end: float, num_turns: int) 
 
 def get_open_circuit_capacitance(c_vec: np.ndarray, num_turns_w1: int, num_turns_w2: int) -> float:
     """
-    Get the capacitance when the secondary is open.
+    Get the capacitance at the terminals of the primary when the secondary is open.
 
     :param c_vec: the calculated capacitance from the simulation.
     :type c_vec: byte array
@@ -2451,7 +2441,8 @@ def get_open_circuit_capacitance(c_vec: np.ndarray, num_turns_w1: int, num_turns
     :type num_turns_w2: int
     """
     c_1, c_2, c_3, c_4, c_5, c_6, c_7, c_8, c_9, c_10 = c_vec
-    n_sym = num_turns_w1 / num_turns_w2
+    # voltage of the open secondary for 1 V at the primary
+    n_sym = num_turns_w2 / num_turns_w1
     den = c_3 * c_7 + c_3 * c_8 + c_4 * c_7 + c_3 * c_9 + c_4 * c_8 + c_5 * c_7 + c_3 * c_10 + c_4 * c_9 + \
         c_5 * c_8 + c_6 * c_7 + c_4 * c_10 + c_5 * c_9 + c_6 * c_8 + c_5 * c_10 + c_6 * c_9 + c_6 * c_10 + \
         c_7 * c_9 + c_7 * c_10 + c_8 * c_9 + c_8 * c_10
@@ -2464,7 +2455,7 @@ def get_open_circuit_capacitance(c_vec: np.ndarray, num_turns_w1: int, num_turns
             c_4 * c_7 * c_10 + c_5 * c_6 * c_10 + c_3 * c_9 * c_10 + c_4 * c_8 * c_10 + c_5 * c_7 * c_10 + c_6 * c_7 * c_9 + c_4 * c_9 * c_10 + \
             c_5 * c_8 * c_10 + c_6 * c_8 * c_9 + c_5 * c_9 * c_10 + c_6 * c_9 * c_10 + c_7 * c_9 * c_10 + c_8 * c_9 * c_10) * n_sym ** 2
 
-    num2 = (-2 * c_3 * c_4 * c_7 - 2 * c_3 * c_4 * c_8 - 2 * c_3 * c_4 * c_9 - 2 * c_3 * c_4 * c_10 + 2 * c_5 * c_6 * c_7 + 2 * c_3 * c_7 * c_9 - \
+    num2 = (2 * c_3 * c_4 * c_7 + 2 * c_3 * c_4 * c_8 + 2 * c_3 * c_4 * c_9 + 2 * c_3 * c_4 * c_10 - 2 * c_5 * c_6 * c_7 + 2 * c_3 * c_7 * c_9 - \
             2 * c_5 * c_6 * c_8 - 2 * c_5 * c_6 * c_9 - 2 * c_5 * c_6 * c_10 + 2 * c_4 * c_8 * c_10 - 2 * c_5 * c_7 * c_10 - 2 * c_6 * c_8 * c_9) * n_sym
 
     num3 = (c_1 * c_3 * c_7 + c_1 * c_3 * c_8 + c_1 * c_4 * c_7 + c_1 * c_3 * c_9 + c_1 * c_4 * c_8 + c_1 * c_5 * c_7 + c_1 * c_3 * c_10 + c_1 * c_4 * c_9 + \

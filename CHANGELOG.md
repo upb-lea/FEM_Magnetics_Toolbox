@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Add winding insulation to the inductor optimization example
 - Fixed many GUI issues. GUI is still experimental
+- Open-circuit capacitance of transformers: inverted turns ratio and wrong signs in `get_open_circuit_capacitance()`
+- `get_capacitance_of_transformer(flip_the_sec_terminal=True)`: the terminals C and D were only flipped in some of the voltages
 
 
 ## [0.5.4] - 2024-07-01

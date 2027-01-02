@@ -276,3 +276,35 @@ def test_skin_depth():
     """Unittest for calculating the skin depth."""
     skin_depth_calculated = femmt.calc_skin_depth(100000, 'Copper', 25)
     assert skin_depth_calculated == pytest.approx(0.00020898067849388921, rel=1e-3)
+
+def test_voltage_matrix_flipped_secondary():
+    """Unittest to check that a flipped secondary is the same as exchanged potentials at C and D."""
+    potentials = femmt_functions.get_defined_potentials("transformer")
+    exchanged = [[a, b, d, c] for a, b, c, d in potentials]
+
+    np.testing.assert_allclose(femmt_functions.generate_voltage_matrix("transformer", potentials, flip_the_sec_terminal=True),
+                               femmt_functions.generate_voltage_matrix("transformer", exchanged))
+    # a = 1 V and c = 1 V, after the flip d = 1 V
+    np.testing.assert_allclose(femmt_functions.generate_voltage_matrix("transformer", [[1, 0, 1, 0]], flip_the_sec_terminal=True),
+                               [[1, -1, 1, 1, 0, 0, 1, 0, 0, 1]])
+
+@pytest.mark.parametrize("num_turns_w1, num_turns_w2", [(10, 10), (20, 5), (5, 20)])
+def test_open_circuit_capacitance(num_turns_w1: int, num_turns_w2: int):
+    """
+    Unittest to compare the open-circuit capacitance with the energy in the equivalent circuit.
+
+    :param num_turns_w1: number of turns of the first winding
+    :type num_turns_w1: int
+    :param num_turns_w2: number of turns of the second winding
+    :type num_turns_w2: int
+    """
+    c_vec = np.array([5, 7, 11, 3, 2, 13, 17, 1, 4, 6])  # pF
+    # Voltages for v1 = 1 V and v2 = num_turns_w2 / num_turns_w1, plus the floating potentials of the terminals B and D
+    v2 = num_turns_w2 / num_turns_w1
+    v, v_b, v_d = femmt_functions.generate_voltage_matrix("transformer", [[1, 0, v2, 0], [1, 1, 0, 0], [0, 0, 1, 1]])
+    floating = np.array([v_b, v_d])
+    # B and D settle where the stored energy is at its minimum
+    potentials = np.linalg.solve(floating @ np.diag(c_vec) @ floating.T, -floating @ (c_vec * v))
+    expected = np.sum(c_vec * (v + potentials @ floating) ** 2)
+
+    assert femmt_functions.get_open_circuit_capacitance(c_vec, num_turns_w1, num_turns_w2) == pytest.approx(expected)
